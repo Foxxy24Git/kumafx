@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { getMapThemeConfig, getStatusColor } from "../../src/util-geomap.js";
+import { getGeoMapSearchWords, getMapThemeConfig, getStatusColor, searchGeoMapMonitors } from "../../src/util-geomap.js";
 
 test("getMapThemeConfig returns correct configuration for cyberDark and standard", () => {
     const cyber = getMapThemeConfig("cyberDark");
@@ -25,4 +25,29 @@ test("getStatusColor returns high-contrast neon palette in cyber dark mode", () 
 
     assert.equal(getStatusColor("WARN", false), "#eab308");
     assert.equal(getStatusColor("WARN", true), "#ffb703");
+});
+
+const entries = [
+    { monitor: 1, words: getGeoMapSearchWords("07BAS1 Kantor Bupati SIJUNJUNG") },
+    { monitor: 2, words: getGeoMapSearchWords("Switch Sijunjung") },
+    { monitor: 3, words: getGeoMapSearchWords("Syariah Bukittinggi") },
+    { monitor: 4, words: getGeoMapSearchWords("Bukitinggi Barat") },
+    { monitor: 5, words: getGeoMapSearchWords("Kantor Kas") },
+];
+
+test("Geo Map search matches every query word by prefix in any order", () => {
+    const query = getGeoMapSearchWords("  SIJ bupati ");
+    assert.deepEqual(searchGeoMapMonitors(entries, query), [1]);
+});
+
+test("Geo Map search allows one typo in a long word when there is no exact prefix result", () => {
+    const missingLetter = getGeoMapSearchWords("syariah bukitinggi");
+    const swappedLetters = getGeoMapSearchWords("syariah bukittigngi");
+    assert.deepEqual(searchGeoMapMonitors(entries, missingLetter), [3]);
+    assert.deepEqual(searchGeoMapMonitors(entries, swappedLetters), [3]);
+});
+
+test("Geo Map search prefers exact prefixes and keeps short words strict", () => {
+    assert.deepEqual(searchGeoMapMonitors(entries, getGeoMapSearchWords("bukitinggi")), [4]);
+    assert.deepEqual(searchGeoMapMonitors(entries, getGeoMapSearchWords("kantor kai")), []);
 });

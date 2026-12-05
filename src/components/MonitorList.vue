@@ -116,6 +116,7 @@
                 :filter-func="filterFunc"
                 :sort-func="sortFunc"
                 :on-monitor-click="onMonitorClick"
+                :search-group-state="searchGroupState"
             />
         </div>
     </div>
@@ -134,6 +135,7 @@ import Confirm from "../components/Confirm.vue";
 import MonitorListItem from "../components/MonitorListItem.vue";
 import MonitorListFilter from "./MonitorListFilter.vue";
 import { getMonitorRelativeURL } from "../util.ts";
+import { getGeoMapSearchWords, searchGeoMapMonitors } from "../util-geomap.js";
 
 export default {
     components: {
@@ -149,6 +151,9 @@ export default {
         onMonitorClick: {
             type: Function,
             default: null,
+        },
+        geoMapSearchEnabled: {
+            type: Boolean,
         },
     },
     data() {
@@ -166,6 +171,7 @@ export default {
                 tags: null,
             },
             collapseKey: 0,
+            searchGroupsCollapsed: false,
         };
     },
     computed: {
@@ -192,6 +198,11 @@ export default {
          * @returns {Array} The sorted list of monitors.
          */
         sortedMonitorList() {
+            if (this.geoMapSearch) {
+                const roots = this.geoMapSearch.childrenByParent.get(null) || [];
+                return [...roots].sort(this.sortFunc);
+            }
+
             let result = Object.values(this.$root.monitorList);
 
             result = result.filter((monitor) => {
@@ -232,6 +243,54 @@ export default {
             return Object.keys(this.selectedMonitors).length;
         },
 
+        geoMapSearchIndex() {
+            return Object.values(this.$root.monitorList).map((monitor) => {
+                const tags = (monitor.tags || []).flatMap((tag) => [tag.name, tag.value]);
+                const words = getGeoMapSearchWords([monitor.name, monitor.hostname, monitor.url, ...tags].join(" "));
+                return { monitor, words };
+            });
+        },
+
+        geoMapSearch() {
+            if (!this.geoMapSearchEnabled) {
+                return null;
+            }
+            const query = getGeoMapSearchWords(this.searchText);
+            if (query.length === 0) {
+                return null;
+            }
+
+            const candidates = this.geoMapSearchIndex.filter(({ monitor }) => this.matchesMonitorFilters(monitor));
+            const matches = searchGeoMapMonitors(candidates, query);
+            const visibleIds = new Set();
+            const monitorList = this.$root.monitorList;
+            for (const match of matches) {
+                for (let monitor = match; monitor && !visibleIds.has(monitor.id); monitor = monitorList[monitor.parent]) {
+                    visibleIds.add(monitor.id);
+                }
+            }
+
+            const childrenByParent = new Map();
+            for (const id of visibleIds) {
+                const monitor = monitorList[id];
+                if (!childrenByParent.has(monitor.parent)) {
+                    childrenByParent.set(monitor.parent, []);
+                }
+                childrenByParent.get(monitor.parent).push(monitor);
+            }
+            return { matches, childrenByParent };
+        },
+
+        searchGroupState() {
+            if (!this.geoMapSearch) {
+                return null;
+            }
+            return {
+                collapsed: this.searchGroupsCollapsed,
+                childrenByParent: this.geoMapSearch.childrenByParent,
+            };
+        },
+
         /**
          * Determines if any filters are active.
          * @returns {boolean} True if any filter is active, false otherwise.
@@ -261,6 +320,10 @@ export default {
          * @returns {boolean} True if all groups are collapsed
          */
         allGroupsCollapsed() {
+            if (this.searchGroupState) {
+                return this.searchGroupState.collapsed;
+            }
+
             // collapseKey forces this computed to re-evaluate after localStorage updates
             if (this.collapseKey < 0 || this.groupMonitors.length === 0) {
                 return true;
@@ -277,8 +340,11 @@ export default {
     },
     watch: {
         searchText(value) {
+            this.searchGroupsCollapsed = false;
             if (this.onMonitorClick && value.trim()) {
-                const matches = Object.values(this.$root.monitorList).filter((monitor) => monitor.type !== "group" && `${monitor.name || ""} ${monitor.hostname || ""} ${monitor.url || ""}`.toLowerCase().includes(value.toLowerCase()));
+                const matches = this.geoMapSearchEnabled
+                    ? this.geoMapSearch?.matches.filter((monitor) => monitor.type !== "group") || []
+                    : Object.values(this.$root.monitorList).filter((monitor) => monitor.type !== "group" && `${monitor.name || ""} ${monitor.hostname || ""} ${monitor.url || ""}`.toLowerCase().includes(value.toLowerCase()));
                 if (matches.length === 1 && matches[0].coordinates) {
                     this.onMonitorClick(matches[0]);
                 }
@@ -363,6 +429,11 @@ export default {
          * @returns {void}
          */
         toggleCollapseAll() {
+            if (this.searchGroupState) {
+                this.searchGroupsCollapsed = !this.searchGroupsCollapsed;
+                return;
+            }
+
             const shouldCollapse = !this.allGroupsCollapsed;
 
             let storageObject = {};
@@ -548,7 +619,7 @@ export default {
             // filter by search text
             // finds monitor name, tag name or tag value
             let searchTextMatch = true;
-            if (this.searchText !== "") {
+            if (!this.geoMapSearchEnabled && this.searchText !== "") {
                 const loweredSearchText = this.searchText.toLowerCase();
                 searchTextMatch =
                     monitor.name.toLowerCase().includes(loweredSearchText) ||
@@ -559,6 +630,15 @@ export default {
                     );
             }
 
+            const filterMatch = this.matchesMonitorFilters(monitor);
+            return searchTextMatch && filterMatch;
+        },
+        /**
+         * Apply the selected status, activity and tag filters.
+         * @param {object} monitor Monitor to check
+         * @returns {boolean} Whether the monitor matches the filters
+         */
+        matchesMonitorFilters(monitor) {
             // filter by status
             let statusMatch = true;
             if (this.filterState.status != null && this.filterState.status.length > 0) {
@@ -583,7 +663,7 @@ export default {
                         .filter((monitorTagId) => this.filterState.tags.includes(monitorTagId)).length > 0; // perform Array Intersaction between filter and monitor's tags
             }
 
-            return searchTextMatch && statusMatch && activeMatch && tagsMatch;
+            return statusMatch && activeMatch && tagsMatch;
         },
         /**
          * Function used in Array.sort to order monitors in a list.

@@ -2,7 +2,7 @@
     <div class="geomap-page">
         <div class="geomap-content" :class="{ 'geomap-sidebar-collapsed': sidebarCollapsed }">
             <aside class="geomap-sidebar">
-                <MonitorList :scrollbar="true" :on-monitor-click="focusMonitor" />
+                <MonitorList :scrollbar="true" :on-monitor-click="focusMonitor" geo-map-search-enabled />
             </aside>
             <button
                 class="geomap-sidebar-toggle"

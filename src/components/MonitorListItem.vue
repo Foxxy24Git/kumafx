@@ -78,8 +78,8 @@
         <transition name="slide-fade-up">
             <div v-if="!isCollapsed" class="childs">
                 <MonitorListItem
-                    v-for="(item, index) in sortedChildMonitorList"
-                    :key="index"
+                    v-for="item in sortedChildMonitorList"
+                    :key="item.id"
                     :monitor="item"
                     :isSelectMode="isSelectMode"
                     :isSelected="isSelected"
@@ -89,6 +89,7 @@
                     :filter-func="filterFunc"
                     :sort-func="sortFunc"
                     :on-monitor-click="onMonitorClick"
+                    :search-group-state="searchGroupState"
                 />
             </div>
         </transition>
@@ -153,15 +154,31 @@ export default {
             type: Function,
             default: null,
         },
+        searchGroupState: {
+            type: Object,
+            default: null,
+        },
     },
     data() {
         return {
-            isCollapsed: true,
+            savedCollapsed: true,
+            searchCollapsed: null,
             dragOverCount: 0,
         };
     },
     computed: {
+        isCollapsed() {
+            if (this.searchGroupState) {
+                return this.searchCollapsed ?? this.searchGroupState.collapsed;
+            }
+            return this.savedCollapsed;
+        },
         sortedChildMonitorList() {
+            if (this.searchGroupState) {
+                const children = this.searchGroupState.childrenByParent.get(this.monitor.id) || [];
+                return [...children].sort(this.sortFunc);
+            }
+
             let result = Object.values(this.$root.monitorList);
 
             // Get children
@@ -193,6 +210,9 @@ export default {
         },
     },
     watch: {
+        searchGroupState() {
+            this.searchCollapsed = null;
+        },
         isSelectMode() {
             // TODO: Resize the heartbeat bar, but too slow
             // this.$refs.heartbeatBar.resize();
@@ -201,7 +221,7 @@ export default {
     beforeMount() {
         // Always unfold if monitor is accessed directly
         if (this.monitor.childrenIDs.includes(parseInt(this.$route.params.id))) {
-            this.isCollapsed = false;
+            this.savedCollapsed = false;
             return;
         }
 
@@ -216,7 +236,7 @@ export default {
             return;
         }
 
-        this.isCollapsed = storageObject[`monitor_${this.monitor.id}`];
+        this.savedCollapsed = storageObject[`monitor_${this.monitor.id}`];
     },
     methods: {
         /**
@@ -225,7 +245,12 @@ export default {
          * @returns {void}
          */
         changeCollapsed() {
-            this.isCollapsed = !this.isCollapsed;
+            if (this.searchGroupState) {
+                this.searchCollapsed = !this.isCollapsed;
+                return;
+            }
+
+            this.savedCollapsed = !this.savedCollapsed;
 
             // Save collapsed value into local storage
             let storage = window.localStorage.getItem("monitorCollapsed");
@@ -233,7 +258,7 @@ export default {
             if (storage !== null) {
                 storageObject = JSON.parse(storage);
             }
-            storageObject[`monitor_${this.monitor.id}`] = this.isCollapsed;
+            storageObject[`monitor_${this.monitor.id}`] = this.savedCollapsed;
 
             window.localStorage.setItem("monitorCollapsed", JSON.stringify(storageObject));
         },
