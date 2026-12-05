@@ -84,6 +84,9 @@ export default {
                 general: {
                     title: this.$t("General"),
                 },
+                heartbeat: {
+                    title: "Heartbeat",
+                },
                 appearance: {
                     title: this.$t("Appearance"),
                 },

@@ -27,6 +27,7 @@ import SetupDatabase from "./pages/SetupDatabase.vue";
 // Settings - Sub Pages
 import Appearance from "./components/settings/Appearance.vue";
 import General from "./components/settings/General.vue";
+import Heartbeat from "./components/settings/Heartbeat.vue";
 const Notifications = () => import("./components/settings/Notifications.vue");
 import ReverseProxy from "./components/settings/ReverseProxy.vue";
 import Tags from "./components/settings/Tags.vue";
@@ -94,6 +95,10 @@ const routes = [
                             {
                                 path: "general",
                                 component: General,
+                            },
+                            {
+                                path: "heartbeat",
+                                component: Heartbeat,
                             },
                             {
                                 path: "appearance",

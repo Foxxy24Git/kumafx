@@ -1132,6 +1132,33 @@ app.use(function (req, res, next) {
             }
         });
 
+        socket.on("getHeartbeatInterval", async (callback) => {
+            try {
+                checkLogin(socket);
+                callback({ ok: true, interval: await Settings.get("heartbeatInterval") });
+            } catch (e) {
+                callback({ ok: false, msg: e.message });
+            }
+        });
+
+        socket.on("setHeartbeatInterval", async (interval, callback) => {
+            try {
+                checkLogin(socket);
+                const { applyHeartbeatInterval } = require("./heartbeat-interval");
+                await applyHeartbeatInterval(interval, {
+                    update: async (value) => R.exec("UPDATE monitor SET `interval` = ?", [value]),
+                    list: async () => R.findAll("monitor"),
+                    isActive: async (monitor) => Monitor.isActive(monitor.id, monitor.active),
+                    restart: async (monitor) => restartMonitor(socket.userID, monitor.id),
+                });
+                await Settings.set("heartbeatInterval", interval, "heartbeat");
+                await server.sendMonitorList(socket);
+                callback({ ok: true, msg: "Saved.", msgi18n: true });
+            } catch (e) {
+                callback({ ok: false, msg: e.message });
+            }
+        });
+
         socket.on("setSettings", async (data, currentPassword, callback) => {
             try {
                 checkLogin(socket);
