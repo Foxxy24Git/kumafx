@@ -434,9 +434,9 @@ export default {
         },
 
         // Signature topology: hanya berubah jika monitor ditambah, dihapus,
-        // diubah namanya, grupnya, atau tag-nya.
+        // diubah nama, grup, tag, atau sambungannya.
         topologySignature() {
-            return this.allMonitors.map(m => `${m.id}:${m.name}:${m.parent}:${m.group}:${m.type}:${m.tags.join(",")}`).join("|");
+            return this.allMonitors.map(m => `${m.id}:${m.name}:${m.parent}:${m.group}:${m.type}:${m.tags.join(",")}:${m.graphNodeIDs?.join(",") ?? ""}`).join("|");
         },
 
         availableGroups() {
@@ -1177,6 +1177,7 @@ export default {
                 const link = this.links[i];
                 const src = link.source;
                 const tgt = link.target;
+                const linkDown = tgt.status === "down" || (link.isManualLink && src.status === "down");
 
                 const isConnected = isHovering && (connectedSet.has(src.id) && connectedSet.has(tgt.id));
                 let alpha = isHovering ? (isConnected ? 0.85 : 0.07) : 0.25;
@@ -1193,11 +1194,11 @@ export default {
                     ctx.setLineDash([2, 4]);
                     ctx.strokeStyle = this.rgbaFromHex(src.color, alpha);
                     ctx.lineWidth = isConnected ? 1.6 : 0.7;
-                } else if (tgt.type === "BACKUP" && tgt.status !== "down") {
+                } else if (!link.isManualLink && tgt.type === "BACKUP" && !linkDown) {
                     ctx.setLineDash([4, 4]);
                     ctx.strokeStyle = `rgba(245, 158, 11, ${alpha})`;
                     ctx.lineWidth = isConnected ? 2 : 1;
-                } else if (tgt.status === "down") {
+                } else if (linkDown) {
                     ctx.setLineDash([]);
                     ctx.strokeStyle = `rgba(239, 68, 68, ${Math.min(alpha * 2.4, 0.9)})`;
                     ctx.lineWidth = isConnected ? 2.5 : 1.6;

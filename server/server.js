@@ -406,6 +406,8 @@ app.use(function (req, res, next) {
 
                 let notificationIDList = monitor.notificationIDList;
                 delete monitor.notificationIDList;
+                const graphNodeIDs = monitor.graphNodeIDs;
+                delete monitor.graphNodeIDs;
 
                 // Ensure status code ranges are strings
                 if (!monitor.accepted_statuscodes.every((code) => typeof code === "string")) {
@@ -450,6 +452,7 @@ app.use(function (req, res, next) {
                 bean.user_id = socket.userID;
 
                 bean.validate();
+                await bean.setGraphNodeIDs(graphNodeIDs === undefined ? [] : graphNodeIDs);
 
                 await R.store(bean);
 
@@ -630,6 +633,9 @@ app.use(function (req, res, next) {
                 bean.ping_per_request_timeout = monitor.ping_per_request_timeout;
 
                 bean.validate();
+                if (monitor.graphNodeIDs !== undefined) {
+                    await bean.setGraphNodeIDs(monitor.graphNodeIDs);
+                }
 
                 await R.store(bean);
 

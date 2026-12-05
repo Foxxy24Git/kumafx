@@ -354,6 +354,8 @@
     "Show Tags": "Show Tags",
     "Hide Tags": "Hide Tags",
     "Description": "Description",
+    "Connect to Nodes": "Connect to Nodes",
+    "Search for nodes": "Search for nodes",
     "descriptionHelpText": "Shown on the internal dashboard. Markdown is allowed and sanitized (preserves spaces and indentation) before display.",
     "No monitors available.": "No monitors available.",
     "Add one": "Add one",

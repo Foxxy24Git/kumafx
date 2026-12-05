@@ -181,6 +181,30 @@ describe("monitor dependency graph", () => {
 });
 
 describe("graph topology links", () => {
+    it("connects a monitor to multiple targets once per visible pair", () => {
+        const monitors = [
+            { id: 1, type: "ATM", parent: 4, graphNodeIDs: [2, 3, 2, 1, 4, 5, 999] },
+            { id: 2, type: "KANTOR", graphNodeIDs: [1] },
+            { id: 3, type: "ATM" },
+            { id: 4, type: "GROUP" },
+            { id: 5, type: "ATM" },
+        ];
+        const nodes = monitors.slice(0, 4).map(m => ({ id: `MON_${m.id}`, monitorId: m.id, type: m.type }));
+
+        const links = buildTopologyLinks(monitors, nodes);
+
+        assert.deepStrictEqual(links.map(link => [link.source.monitorId, link.target.monitorId]), [
+            [4, 1], [1, 2], [1, 3],
+        ]);
+        assert.ok(links[0].isDependency);
+        assert.ok(links.slice(1).every(link => link.isManualLink));
+
+        monitors[0].graphNodeIDs = [2];
+        assert.deepStrictEqual(buildTopologyLinks(monitors, nodes).map(link => [link.source.monitorId, link.target.monitorId]), [
+            [4, 1], [1, 2],
+        ]);
+    });
+
     it("connects the core to every group and all 59 hosts to their own group", () => {
         const monitors = [
             { id: 1, type: "GROUP" },

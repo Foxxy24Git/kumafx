@@ -482,7 +482,7 @@ export function buildLinkParticles(links, random = Math.random) {
 }
 
 /**
- * Builds core, dependency, and provider-tag links for the topology graph.
+ * Builds core, dependency, manual, and provider-tag links for the topology graph.
  * @param {Array<object>} monitors Monitor records.
  * @param {Array<object>} nodes Graph nodes.
  * @param {number} targetDist Default spring distance.
@@ -492,6 +492,10 @@ export function buildTopologyLinks(monitors, nodes, targetDist = 80) {
     const links = buildDependencyLinks(monitors, nodes, targetDist);
     const core = nodes.find(node => String(node.type).toLowerCase() === "core");
     const nodeByMonitorId = new Map(nodes.map(node => [node.monitorId ?? node.id, node]));
+    const monitorPair = (left, right) => left < right ? `${left}:${right}` : `${right}:${left}`;
+    const connectedPairs = new Set(links.map(({ source, target }) => (
+        monitorPair(source.id, target.id)
+    )));
     const groups = monitors.filter(monitor => String(monitor.type).toLowerCase() === "group");
     const tagNodes = new Map(nodes
         .filter(node => String(node.type).toLowerCase() === "tag")
@@ -507,15 +511,31 @@ export function buildTopologyLinks(monitors, nodes, targetDist = 80) {
     }
 
     monitors.forEach(monitor => {
-        const target = nodeByMonitorId.get(monitor.id);
-        if (!target || String(monitor.type).toLowerCase() === "group") {
+        const node = nodeByMonitorId.get(monitor.id);
+        if (!node) {
+            return;
+        }
+
+        for (const peerID of monitor.graphNodeIDs ?? []) {
+            const peer = nodeByMonitorId.get(peerID);
+            if (!peer || peer === node) {
+                continue;
+            }
+            const pair = monitorPair(node.id, peer.id);
+            if (!connectedPairs.has(pair)) {
+                connectedPairs.add(pair);
+                links.push({ source: node, target: peer, targetDist, isManualLink: true });
+            }
+        }
+
+        if (String(monitor.type).toLowerCase() === "group") {
             return;
         }
         (monitor.tags || []).forEach(tag => {
             const tagName = typeof tag === "string" ? tag : tag.name;
             const source = tagNodes.get(tagName);
             if (source) {
-                links.push({ source, target, targetDist, isTagLink: true });
+                links.push({ source, target: node, targetDist, isTagLink: true });
             }
         });
     });
@@ -678,7 +698,7 @@ export function applyLeafClusterGravity(nodes, strength = 0.0005) {
 }
 
 /**
- * Extracts down nodes and maps their identification data for UI alert displays.
+ * Extracts down non-group nodes and maps their identification data for UI alert displays.
  * @param {Array<object>} nodes List of graph nodes.
  * @returns {Array<object>} Mapped list of down nodes containing id, name, ip, and tag.
  */
@@ -688,7 +708,7 @@ export function extractDownNodes(nodes) {
     }
 
     return nodes
-        .filter((node) => Boolean(node && node.status === "down"))
+        .filter((node) => node && node.status === "down" && node.type !== "GROUP")
         .map((node) => {
             const rawTag = node.tag || (Array.isArray(node.tags) && node.tags.length > 0 ? node.tags[0] : "");
             return {

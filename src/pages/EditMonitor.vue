@@ -2288,6 +2288,21 @@
                                 <div class="form-text">Format: latitude,longitude (contoh: -6.200000, 106.816666 untuk titik peta)</div>
                             </div>
 
+                            <div v-if="isEdit" class="my-3">
+                                <label for="graphNodeIDs" class="form-label">{{ $t("Connect to Nodes") }}</label>
+                                <VueMultiselect
+                                    id="graphNodeIDs"
+                                    v-model="selectedGraphNodes"
+                                    :options="graphNodeOptions"
+                                    :multiple="true"
+                                    :hide-selected="true"
+                                    :close-on-select="false"
+                                    :placeholder="$t('Search for nodes')"
+                                    label="label"
+                                    track-by="id"
+                                ></VueMultiselect>
+                            </div>
+
                             <div class="my-3">
                                 <tags-manager ref="tagsManager" :pre-selected-tags="monitor.tags"></tags-manager>
                             </div>
@@ -3574,6 +3589,26 @@ export default {
             return this.$route.path.startsWith("/edit");
         },
 
+        graphNodeOptions() {
+            return Object.values(this.$root.monitorList)
+                .filter(monitor => monitor.id !== this.monitor.id)
+                .map(({ id, name, hostname }) => ({
+                    id,
+                    label: hostname ? `${name} (${hostname})` : name,
+                }))
+                .sort((left, right) => left.label.localeCompare(right.label));
+        },
+
+        selectedGraphNodes: {
+            get() {
+                const selectedIDs = new Set(this.monitor.graphNodeIDs);
+                return this.graphNodeOptions.filter(node => selectedIDs.has(node.id));
+            },
+            set(nodes) {
+                this.monitor.graphNodeIDs = nodes.map(node => node.id);
+            },
+        },
+
         pushURL() {
             return this.$root.baseURL + "/api/push/" + this.monitor.pushToken + "?status=up&msg=OK&ping=";
         },
@@ -4166,6 +4201,7 @@ message HealthCheckResponse {
                             this.monitor.maintenance = undefined;
                             // group monitor fields
                             this.monitor.childrenIDs = undefined;
+                            this.monitor.graphNodeIDs = undefined;
                             this.monitor.forceInactive = undefined;
                             this.monitor.path = undefined;
                             this.monitor.pathName = undefined;

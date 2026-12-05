@@ -106,6 +106,23 @@ class Monitor extends BeanModel {
     }
 
     /**
+     * Store the selected GRNetwork peers on this monitor.
+     * @param {number[]} nodeIDs Selected monitor IDs.
+     * @returns {Promise<void>}
+     */
+    async setGraphNodeIDs(nodeIDs) {
+        if (!Array.isArray(nodeIDs) || !nodeIDs.every(id => Number.isSafeInteger(id) && id > 0)) {
+            throw new Error("Invalid graph node IDs");
+        }
+
+        const peerIDs = [...new Set(nodeIDs)].filter(id => id !== this.id);
+        const existingIDs = peerIDs.length > 0
+            ? await R.knex("monitor").whereIn("id", peerIDs).pluck("id")
+            : [];
+        this.graph_node_ids = existingIDs.length > 0 ? JSON.stringify(existingIDs) : null;
+    }
+
+    /**
      * Return an object that ready to parse to JSON
      * @param {object} preloadData to prevent n+1 problems, we query the data in a batch outside of this function
      * @param {boolean} includeSensitiveData Include sensitive data in
@@ -206,6 +223,7 @@ class Monitor extends BeanModel {
             ipFamily: this.ipFamily,
             expectedTlsAlert: this.expected_tls_alert,
             coordinates: this.coordinates || null,
+            graphNodeIDs: JSON.parse(this.graph_node_ids ?? "[]"),
             sftpPath: this.sftpPath,
             sshAuthMethod: this.sshAuthMethod || "password",
 

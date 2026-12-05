@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { extractDownNodes } from "../../src/noc-graph-cluster.js";
 
 describe("extractDownNodes", () => {
-    it("returns down nodes with mapped name, ip, tag, and id", () => {
+    it("returns down non-group nodes with mapped name, ip, tag, and id", () => {
         const nodes = [
             {
                 id: 1,
@@ -24,6 +24,12 @@ describe("extractDownNodes", () => {
                 name: "BACKUP LINK",
                 ip: "172.16.0.2",
                 tags: ["FAILOVER"],
+                status: "down",
+            },
+            {
+                id: 4,
+                label: "CABANG JAKARTA",
+                type: "GROUP",
                 status: "down",
             },
         ];
