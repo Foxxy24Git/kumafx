@@ -314,6 +314,7 @@
 
 <script>
 import { markRaw } from "vue";
+import { AUTO_GRAPH_INTERVAL_KEY, getAutoGraphInterval } from "../auto-graph";
 import { UP, DOWN } from "../util.ts";
 import {
     getRepelWeight,
@@ -387,6 +388,7 @@ export default {
 
             // Throttle timer for heartbeat driven graph refreshes
             liveSyncTimer: null,
+            autoGraphTimer: null,
 
             // Resize observer instance
             resizeObserver: null,
@@ -569,6 +571,10 @@ export default {
         // graph no longer needs a browser refresh when a host goes down or up.
         this.$watch(() => this.$root.lastHeartbeatList, this.scheduleLiveSync);
 
+        this.configureAutoGraph();
+        document.addEventListener("visibilitychange", this.autoWakeGraph);
+        window.addEventListener("focus", this.autoWakeGraph);
+        window.addEventListener("storage", this.onAutoGraphStorage);
         window.addEventListener("resize", this.handleResize);
         document.addEventListener("fullscreenchange", this.onFullscreenChange);
         document.addEventListener("webkitfullscreenchange", this.onFullscreenChange);
@@ -580,6 +586,10 @@ export default {
         }
     },
     beforeUnmount() {
+        window.clearInterval(this.autoGraphTimer);
+        document.removeEventListener("visibilitychange", this.autoWakeGraph);
+        window.removeEventListener("focus", this.autoWakeGraph);
+        window.removeEventListener("storage", this.onAutoGraphStorage);
         if (this.liveSyncTimer) {
             clearTimeout(this.liveSyncTimer);
         }
@@ -597,6 +607,29 @@ export default {
         }
     },
     methods: {
+        configureAutoGraph() {
+            window.clearInterval(this.autoGraphTimer);
+            const interval = getAutoGraphInterval();
+            this.autoGraphTimer = interval > 0 ? window.setInterval(this.autoWakeGraph, interval * 1000) : null;
+        },
+
+        onAutoGraphStorage(event) {
+            if (event.key === AUTO_GRAPH_INTERVAL_KEY || event.key === null) {
+                this.configureAutoGraph();
+            }
+        },
+
+        autoWakeGraph() {
+            if (this.autoGraphTimer !== null && !document.hidden && this.isPhysicsActive && this.isPhysicsSleeping) {
+                this.wakeSimulation();
+            }
+        },
+
+        wakeSimulation() {
+            this.physicsStableFrames = 0;
+            this.isPhysicsSleeping = false;
+        },
+
         getFullscreenElement() {
             return document.fullscreenElement || document.webkitFullscreenElement || null;
         },
@@ -1505,8 +1538,7 @@ export default {
             this.draggedNode = null;
             this.dragLastWorld = null;
             this.isPanning = false;
-            this.physicsStableFrames = 0;
-            this.isPhysicsSleeping = false;
+            this.wakeSimulation();
         },
 
         onMouseLeave() {
