@@ -1,5 +1,11 @@
 <template>
-    <div :class="classes">
+    <div
+        :class="classes"
+        @pointermove.capture.passive="onGraphPointerActivity"
+        @pointerdown.capture="onGraphPointerActivity"
+        @wheel.capture.passive="scheduleGraphHeaderHide"
+        @keydown.capture="scheduleGraphHeaderHide"
+    >
         <div v-if="!$root.socket.connected && !$root.socket.firstConnect" class="lost-connection">
             <div class="container-fluid">
                 {{ $root.connectionErrorMsg }}
@@ -13,138 +19,150 @@
         </div>
 
         <!-- Desktop header -->
-        <header v-if="!$root.isMobile" class="d-flex flex-wrap justify-content-center py-3 mb-3 border-bottom">
-            <router-link
-                to="/dashboard"
-                class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-dark text-decoration-none"
+        <div
+            v-if="!$root.isMobile"
+            class="desktop-header-container"
+            :class="{ 'graph-header': autoHideGraphHeader, 'graph-header-hidden': graphHeaderHidden }"
+        >
+            <header
+                ref="desktopHeader"
+                class="d-flex flex-wrap justify-content-center py-3 mb-3 border-bottom"
+                @pointerleave="scheduleGraphHeaderHide"
+                @focusin="revealGraphHeader"
+                @focusout="scheduleGraphHeaderHide"
             >
-                <object class="bi me-2 ms-4" width="40" height="40" data="/icon.svg" />
-                <span class="fs-4 title">{{ $t("Uptime Kuma") }}</span>
-            </router-link>
+                <router-link
+                    to="/dashboard"
+                    class="d-flex align-items-center mb-3 mb-md-0 me-md-auto text-dark text-decoration-none"
+                >
+                    <object class="bi me-2 ms-4" width="40" height="40" data="/icon.svg" />
+                    <span class="fs-4 title">{{ $t("Uptime Kuma") }}</span>
+                </router-link>
 
-            <a
-                v-if="hasNewVersion"
-                target="_blank"
-                href="https://github.com/louislam/uptime-kuma/releases"
-                class="btn btn-primary me-3"
-            >
-                <font-awesome-icon icon="arrow-alt-circle-up" />
-                {{ $t("New Update") }}
-            </a>
+                <a
+                    v-if="hasNewVersion"
+                    target="_blank"
+                    href="https://github.com/louislam/uptime-kuma/releases"
+                    class="btn btn-primary me-3"
+                >
+                    <font-awesome-icon icon="arrow-alt-circle-up" />
+                    {{ $t("New Update") }}
+                </a>
 
-            <ul class="nav nav-pills">
-                <li v-if="$root.loggedIn" class="nav-item me-2">
-                    <router-link to="/manage-status-page" class="nav-link">
-                        <font-awesome-icon icon="stream" />
-                        {{ $t("Status Pages") }}
-                    </router-link>
-                </li>
-                <li v-if="$root.loggedIn" class="nav-item me-2">
-                    <router-link to="/dashboard" class="nav-link">
-                        <font-awesome-icon icon="tachometer-alt" />
-                        {{ $t("Dashboard") }}
-                    </router-link>
-                </li>
-                <li v-if="$root.loggedIn" class="nav-item me-2">
-                    <router-link to="/graph-view" class="nav-link">
-                        <font-awesome-icon icon="project-diagram" />
-                        {{ $t("Network Graph") }}
-                    </router-link>
-                </li>
-                <li v-if="$root.loggedIn" class="nav-item me-2">
-                    <router-link to="/noc-dashboard" class="nav-link">
-                        <font-awesome-icon icon="tachometer-alt" />
-                        NOC Dashboard
-                    </router-link>
-                </li>
-                <li v-if="$root.loggedIn" class="nav-item me-2">
-                    <router-link to="/noc-geomap" class="nav-link">
+                <ul class="nav nav-pills">
+                    <li v-if="$root.loggedIn" class="nav-item me-2">
+                        <router-link to="/manage-status-page" class="nav-link">
+                            <font-awesome-icon icon="stream" />
+                            {{ $t("Status Pages") }}
+                        </router-link>
+                    </li>
+                    <li v-if="$root.loggedIn" class="nav-item me-2">
+                        <router-link to="/dashboard" class="nav-link">
+                            <font-awesome-icon icon="tachometer-alt" />
+                            {{ $t("Dashboard") }}
+                        </router-link>
+                    </li>
+                    <li v-if="$root.loggedIn" class="nav-item me-2">
+                        <router-link to="/graph-view" class="nav-link">
+                            <font-awesome-icon icon="project-diagram" />
+                            {{ $t("Network Graph") }}
+                        </router-link>
+                    </li>
+                    <li v-if="$root.loggedIn" class="nav-item me-2">
+                        <router-link to="/noc-dashboard" class="nav-link">
+                            <font-awesome-icon icon="tachometer-alt" />
+                            NOC Dashboard
+                        </router-link>
+                    </li>
+                    <li v-if="$root.loggedIn" class="nav-item me-2">
+                        <router-link to="/noc-geomap" class="nav-link">
+                            <font-awesome-icon icon="map-marked-alt" />
+                            Geo MAP
+                        </router-link>
+                    </li>
+                    <li v-if="$root.loggedIn" class="nav-item">
+                        <div class="dropdown dropdown-profile-pic">
+                            <div class="nav-link" data-bs-toggle="dropdown">
+                                <div class="profile-pic">{{ $root.usernameFirstChar }}</div>
+                                <font-awesome-icon icon="angle-down" />
+                            </div>
+
+                            <!-- Header's Dropdown Menu -->
+                            <ul class="dropdown-menu">
+                                <!-- Username -->
+                                <li>
+                                    <i18n-t
+                                        v-if="$root.username != null"
+                                        tag="span"
+                                        keypath="signedInDisp"
+                                        class="dropdown-item-text"
+                                    >
+                                        <strong>{{ $root.username }}</strong>
+                                    </i18n-t>
+                                    <span v-if="$root.username == null" class="dropdown-item-text">
+                                        {{ $t("signedInDispDisabled") }}
+                                    </span>
+                                </li>
+
+                                <li><hr class="dropdown-divider" /></li>
+
+                <li>
+                    <router-link
+                        to="/noc-geomap"
+                        class="dropdown-item"
+                        :class="{ active: $route.path === '/noc-geomap' }"
+                    >
                         <font-awesome-icon icon="map-marked-alt" />
                         Geo MAP
                     </router-link>
                 </li>
-                <li v-if="$root.loggedIn" class="nav-item">
-                    <div class="dropdown dropdown-profile-pic">
-                        <div class="nav-link" data-bs-toggle="dropdown">
-                            <div class="profile-pic">{{ $root.usernameFirstChar }}</div>
-                            <font-awesome-icon icon="angle-down" />
+
+                <!-- Functions -->
+                <li>
+                    <router-link
+                        to="/maintenance"
+                                        class="dropdown-item"
+                                        :class="{ active: $route.path.includes('manage-maintenance') }"
+                                    >
+                                        <font-awesome-icon icon="wrench" />
+                                        {{ $t("Maintenance") }}
+                                    </router-link>
+                                </li>
+
+                                <li>
+                                    <router-link
+                                        to="/settings/general"
+                                        class="dropdown-item"
+                                        :class="{ active: $route.path.includes('settings') }"
+                                    >
+                                        <font-awesome-icon icon="cog" />
+                                        {{ $t("Settings") }}
+                                    </router-link>
+                                </li>
+
+                                <li>
+                                    <a
+                                        href="https://github.com/louislam/uptime-kuma/wiki"
+                                        class="dropdown-item"
+                                        target="_blank"
+                                    >
+                                        <font-awesome-icon icon="info-circle" />
+                                        {{ $t("Help") }}
+                                    </a>
+                                </li>
+
+                                <li v-if="$root.loggedIn">
+                                    <button class="dropdown-item" @click="$root.logout">
+                                        <font-awesome-icon icon="sign-out-alt" />
+                                        {{ $t("Logout") }}
+                                    </button>
+                                </li>
+                            </ul>
                         </div>
-
-                        <!-- Header's Dropdown Menu -->
-                        <ul class="dropdown-menu">
-                            <!-- Username -->
-                            <li>
-                                <i18n-t
-                                    v-if="$root.username != null"
-                                    tag="span"
-                                    keypath="signedInDisp"
-                                    class="dropdown-item-text"
-                                >
-                                    <strong>{{ $root.username }}</strong>
-                                </i18n-t>
-                                <span v-if="$root.username == null" class="dropdown-item-text">
-                                    {{ $t("signedInDispDisabled") }}
-                                </span>
-                            </li>
-
-                            <li><hr class="dropdown-divider" /></li>
-
-            <li>
-                <router-link
-                    to="/noc-geomap"
-                    class="dropdown-item"
-                    :class="{ active: $route.path === '/noc-geomap' }"
-                >
-                    <font-awesome-icon icon="map-marked-alt" />
-                    Geo MAP
-                </router-link>
-            </li>
-
-            <!-- Functions -->
-            <li>
-                <router-link
-                    to="/maintenance"
-                                    class="dropdown-item"
-                                    :class="{ active: $route.path.includes('manage-maintenance') }"
-                                >
-                                    <font-awesome-icon icon="wrench" />
-                                    {{ $t("Maintenance") }}
-                                </router-link>
-                            </li>
-
-                            <li>
-                                <router-link
-                                    to="/settings/general"
-                                    class="dropdown-item"
-                                    :class="{ active: $route.path.includes('settings') }"
-                                >
-                                    <font-awesome-icon icon="cog" />
-                                    {{ $t("Settings") }}
-                                </router-link>
-                            </li>
-
-                            <li>
-                                <a
-                                    href="https://github.com/louislam/uptime-kuma/wiki"
-                                    class="dropdown-item"
-                                    target="_blank"
-                                >
-                                    <font-awesome-icon icon="info-circle" />
-                                    {{ $t("Help") }}
-                                </a>
-                            </li>
-
-                            <li v-if="$root.loggedIn">
-                                <button class="dropdown-item" @click="$root.logout">
-                                    <font-awesome-icon icon="sign-out-alt" />
-                                    {{ $t("Logout") }}
-                                </button>
-                            </li>
-                        </ul>
-                    </div>
-                </li>
-            </ul>
-        </header>
+                    </li>
+                </ul>
+            </header>
+        </div>
 
         <!-- Mobile header -->
         <header v-else class="d-flex flex-wrap justify-content-center pt-2 pb-2 mb-3">
@@ -199,6 +217,8 @@ import Login from "../components/Login.vue";
 import compareVersions from "compare-versions";
 import { useToast } from "vue-toastification";
 const toast = useToast();
+const GRAPH_HEADER_IDLE_DELAY = 5000;
+const GRAPH_HEADER_REVEAL_EDGE = 8;
 
 export default {
     components: {
@@ -210,6 +230,8 @@ export default {
             toastContainer: null,
             numActiveToasts: 0,
             toastContainerObserver: null,
+            graphHeaderHidden: false,
+            graphHeaderHideTimer: null,
         };
     },
 
@@ -230,11 +252,21 @@ export default {
                 return false;
             }
         },
+
+        autoHideGraphHeader() {
+            return this.$route.name === "GraphView" && !this.$root.isMobile && this.$root.loggedIn;
+        },
     },
 
-    watch: {},
+    watch: {
+        autoHideGraphHeader() {
+            this.revealGraphHeader();
+        },
+    },
 
     mounted() {
+        this.scheduleGraphHeaderHide();
+        this.$el.addEventListener("hidden.bs.dropdown", this.scheduleGraphHeaderHide);
         this.toastContainer = document.querySelector(".bottom-right.toast-container");
 
         // Watch the number of active toasts
@@ -252,10 +284,53 @@ export default {
     },
 
     beforeUnmount() {
+        clearTimeout(this.graphHeaderHideTimer);
+        this.$el.removeEventListener("hidden.bs.dropdown", this.scheduleGraphHeaderHide);
         this.toastContainerObserver.disconnect();
     },
 
     methods: {
+        /**
+         * Reset the idle timer or reveal the hidden navigation at the top edge.
+         * @param {PointerEvent} event - Pointer activity in the layout.
+         * @returns {void}
+         */
+        onGraphPointerActivity(event) {
+            if (!this.autoHideGraphHeader) {
+                return;
+            }
+            if (!this.graphHeaderHidden || event.clientY < GRAPH_HEADER_REVEAL_EDGE) {
+                this.revealGraphHeader();
+            }
+        },
+
+        /**
+         * Make the graph navigation available for pointer or keyboard input.
+         * @returns {void}
+         */
+        revealGraphHeader() {
+            this.graphHeaderHidden = false;
+            this.scheduleGraphHeaderHide();
+        },
+
+        /**
+         * Hide the graph navigation after inactivity once it is out of use.
+         * @returns {void}
+         */
+        scheduleGraphHeaderHide() {
+            clearTimeout(this.graphHeaderHideTimer);
+            if (!this.autoHideGraphHeader || this.graphHeaderHidden) {
+                return;
+            }
+
+            this.graphHeaderHideTimer = setTimeout(() => {
+                const header = this.$refs.desktopHeader;
+                if (header && !header.matches(":hover") && !header.querySelector(":focus-visible, .dropdown-menu.show")) {
+                    this.graphHeaderHidden = true;
+                }
+            }, GRAPH_HEADER_IDLE_DELAY);
+        },
+
         /**
          * Clear all toast notifications.
          * @returns {void}
@@ -345,9 +420,44 @@ main {
     flex-direction: column;
     overflow: hidden;
 
-    > header {
+    > header,
+    > .desktop-header-container > header {
         flex-shrink: 0;
         margin-bottom: 0 !important;
+    }
+}
+
+.desktop-header-container {
+    display: contents;
+
+    &.graph-header {
+        position: relative;
+        z-index: 1000;
+        flex-shrink: 0;
+        display: grid;
+        grid-template-rows: minmax(0, 1fr);
+        transition: grid-template-rows 220ms ease;
+
+        > header {
+            align-self: start;
+            transition: transform 220ms ease;
+        }
+
+        &.graph-header-hidden {
+            grid-template-rows: minmax(0, 0fr);
+
+            > header {
+                pointer-events: none;
+                transform: translateY(-100%);
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            &,
+            > header {
+                transition: none;
+            }
+        }
     }
 }
 
